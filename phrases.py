@@ -1,0 +1,49 @@
+# Wake word / activation settings (openWakeWord model name)
+WAKE_MODEL = "hey_jarvis"
+WAKE_THRESHOLD = 0.55
+
+# Phrases that end the current conversation and return to wake-word listening
+END_PHRASES = (
+    "nevermind",
+    "never mind",
+    "that's all",
+    "that is all",
+    "that'll be all",
+    "that will be all",
+    "that's it",
+    "go to sleep",
+    "sleep now",
+    "stop listening",
+    "stop speaking",
+    "stop talking",
+    "shut up",
+    "be quiet",
+    "quiet down",
+    "hush",
+    "enough",
+    "dismiss",
+    "dismissed",
+    "stand down",
+    "cancel",
+    "goodbye",
+    "good bye",
+    "bye",
+    "see you later",
+    "talk to you later",
+    "i'm done",
+    "we're done",
+)
+
+# Keywords that trigger OpenWebUI single-pass web search
+WEB_TRIGGERS = (
+    "search",
+    "look up",
+    "latest",
+    "news",
+    "weather",
+    "whether",
+    "current",
+    "today",
+    "price",
+    "who won",
+)

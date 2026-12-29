@@ -1,0 +1,147 @@
+from PyQt6.QtGui import QColor
+
+def get_theme(name: str) -> dict:
+    return THEMES.get(name, THEMES["blue"])
+
+THEMES = {
+    "blue": {
+        "speaking": {
+            "halo": QColor(115, 145, 255, 80),
+            "base_top": QColor(108, 128, 255),
+            "base_mid": QColor(158, 188, 255),
+            "base_bot": QColor(246, 250, 255),
+            "cloud_a": QColor(255, 255, 255, 220),
+            "cloud_b": QColor(118, 152, 255, 160),
+            "cloud_c": QColor(200, 225, 255, 195),
+        },
+        "thinking": {
+            "halo": QColor(125, 130, 255, 70),
+            "base_top": QColor(102, 108, 245),
+            "base_mid": QColor(160, 175, 255),
+            "base_bot": QColor(242, 244, 255),
+            "cloud_a": QColor(255, 255, 255, 185),
+            "cloud_b": QColor(130, 145, 255, 140),
+            "cloud_c": QColor(210, 215, 255, 165),
+        },
+    },
+    "crimson": {
+        "speaking": {
+            "halo": QColor(255, 45, 65, 90),
+            "base_top": QColor(185, 15, 35),
+            "base_mid": QColor(255, 65, 85),
+            "base_bot": QColor(255, 225, 225),
+            "cloud_a": QColor(255, 240, 240, 215),
+            "cloud_b": QColor(220, 25, 45, 170),
+            "cloud_c": QColor(255, 140, 150, 185),
+        },
+        "thinking": {
+            "halo": QColor(255, 100, 50, 75),
+            "base_top": QColor(150, 25, 25),
+            "base_mid": QColor(235, 85, 55),
+            "base_bot": QColor(255, 215, 195),
+            "cloud_a": QColor(255, 230, 210, 180),
+            "cloud_b": QColor(200, 60, 35, 145),
+            "cloud_c": QColor(255, 165, 120, 160),
+        },
+    },
+    "emerald": {
+        "speaking": {
+            "halo": QColor(40, 220, 150, 80),
+            "base_top": QColor(16, 145, 100),
+            "base_mid": QColor(72, 220, 170),
+            "base_bot": QColor(235, 255, 248),
+            "cloud_a": QColor(245, 255, 250, 220),
+            "cloud_b": QColor(28, 175, 125, 165),
+            "cloud_c": QColor(150, 245, 210, 190),
+        },
+        "thinking": {
+            "halo": QColor(50, 190, 165, 70),
+            "base_top": QColor(18, 120, 110),
+            "base_mid": QColor(80, 195, 175),
+            "base_bot": QColor(228, 250, 246),
+            "cloud_a": QColor(240, 255, 252, 185),
+            "cloud_b": QColor(35, 145, 135, 145),
+            "cloud_c": QColor(160, 235, 220, 165),
+        },
+    },
+    "amber": {
+        "speaking": {
+            "halo": QColor(255, 180, 55, 85),
+            "base_top": QColor(215, 115, 10),
+            "base_mid": QColor(255, 185, 75),
+            "base_bot": QColor(255, 248, 230),
+            "cloud_a": QColor(255, 252, 235, 220),
+            "cloud_b": QColor(235, 140, 25, 165),
+            "cloud_c": QColor(255, 215, 135, 190),
+        },
+        "thinking": {
+            "halo": QColor(245, 145, 45, 70),
+            "base_top": QColor(175, 90, 15),
+            "base_mid": QColor(235, 155, 65),
+            "base_bot": QColor(255, 240, 218),
+            "cloud_a": QColor(255, 245, 225, 185),
+            "cloud_b": QColor(200, 115, 30, 145),
+            "cloud_c": QColor(250, 200, 125, 160),
+        },
+    },
+    "violet": {
+        "speaking": {
+            "halo": QColor(175, 100, 255, 85),
+            "base_top": QColor(115, 45, 215),
+            "base_mid": QColor(180, 125, 255),
+            "base_bot": QColor(248, 240, 255),
+            "cloud_a": QColor(252, 245, 255, 220),
+            "cloud_b": QColor(145, 75, 240, 165),
+            "cloud_c": QColor(220, 185, 255, 190),
+        },
+        "thinking": {
+            "halo": QColor(150, 90, 240, 70),
+            "base_top": QColor(95, 40, 185),
+            "base_mid": QColor(155, 105, 235),
+            "base_bot": QColor(242, 235, 255),
+            "cloud_a": QColor(248, 242, 255, 185),
+            "cloud_b": QColor(120, 65, 205, 145),
+            "cloud_c": QColor(205, 175, 250, 165),
+        },
+    },
+    "cyan": {
+        "speaking": {
+            "halo": QColor(45, 210, 245, 85),
+            "base_top": QColor(10, 130, 195),
+            "base_mid": QColor(85, 205, 245),
+            "base_bot": QColor(235, 252, 255),
+            "cloud_a": QColor(245, 253, 255, 220),
+            "cloud_b": QColor(30, 165, 225, 165),
+            "cloud_c": QColor(165, 235, 255, 195),
+        },
+        "thinking": {
+            "halo": QColor(55, 180, 225, 70),
+            "base_top": QColor(15, 105, 165),
+            "base_mid": QColor(85, 175, 220),
+            "base_bot": QColor(228, 246, 255),
+            "cloud_a": QColor(240, 250, 255, 185),
+            "cloud_b": QColor(35, 135, 190, 145),
+            "cloud_c": QColor(165, 220, 245, 165),
+        },
+    },
+        "evil": {
+        "speaking": {
+            "halo": QColor(220, 10, 20, 110),
+            "base_top": QColor(12, 2, 4),
+            "base_mid": QColor(95, 5, 12),
+            "base_bot": QColor(235, 18, 28),
+            "cloud_a": QColor(255, 28, 38, 210),
+            "cloud_b": QColor(25, 0, 4, 215),
+            "cloud_c": QColor(150, 8, 18, 195),
+        },
+        "thinking": {
+            "halo": QColor(140, 8, 15, 75),
+            "base_top": QColor(8, 2, 3),
+            "base_mid": QColor(52, 4, 8),
+            "base_bot": QColor(145, 14, 18),
+            "cloud_a": QColor(185, 24, 24, 165),
+            "cloud_b": QColor(15, 0, 3, 220),
+            "cloud_c": QColor(95, 6, 12, 175),
+        },
+    },
+}
