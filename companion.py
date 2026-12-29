@@ -19,9 +19,28 @@ from PyQt6.QtWidgets import QApplication
 from overlay import Bridge, VoiceOverlay
 from phrases import WAKE_MODEL, WAKE_THRESHOLD, END_PHRASES, WEB_TRIGGERS
 
+def _load_env(path: str = ".env"):
+    if not os.path.exists(path):
+        return
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+_load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
 # --- CONFIG ---
 OWUI_URL = "http://127.0.0.1:8080/api/chat/completions"
+<<<<<<< HEAD
 OWUI_API_KEY = os.getenv("OWUI_API_KEY", "").strip()
+=======
+OWUI_API_KEY = os.getenv("OWUI_API_KEY")
+if not OWUI_API_KEY:
+    raise RuntimeError("Missing OWUI_API_KEY. Add it to your .env file.")
+>>>>>>> d6dddc9 (chore: Move OWUI_API_KEY to .env)
 OWUI_MODEL = "jarvis"
 KOKORO_URL = "http://127.0.0.1:8880/v1/audio/speech"
 KOKORO_VOICE = "am_liam(2)+bm_fable(1)+af_bella(0.5)"
