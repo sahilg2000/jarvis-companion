@@ -36,13 +36,11 @@ _load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 # --- CONFIG ---
 OWUI_URL = "http://127.0.0.1:8080/api/chat/completions"
-<<<<<<< HEAD
+
 OWUI_API_KEY = os.getenv("OWUI_API_KEY", "").strip()
-=======
-OWUI_API_KEY = os.getenv("OWUI_API_KEY")
 if not OWUI_API_KEY:
-    raise RuntimeError("Missing OWUI_API_KEY. Add it to your .env file.")
->>>>>>> d6dddc9 (chore: Move OWUI_API_KEY to .env)
+    print("[Warning] Missing OWUI_API_KEY in .env. AI chat disabled; local commands still work.")
+
 OWUI_MODEL = "jarvis"
 KOKORO_URL = "http://127.0.0.1:8880/v1/audio/speech"
 KOKORO_VOICE = "am_liam(2)+bm_fable(1)+af_bella(0.5)"
@@ -262,6 +260,16 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
     play_thread.start()
     listen_thread.start()
 
+    if not OWUI_API_KEY:
+        print("\n[OpenWebUI error] Missing OWUI_API_KEY in .env.")
+        text_queue.put("My AI model isn't connected. Missing API key.")
+        text_queue.put(None)
+        synth_thread.join()
+        play_thread.join()
+        done_event.set()
+        listen_thread.join(timeout=0.5)
+        return "", False
+
     print("[Jarvis] ", end="", flush=True)
     buffer = ""
     try:
@@ -294,12 +302,22 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
                         if complete.strip():
                             text_queue.put(complete.strip())
                     buffer = parts[-1]
+    except requests.exceptions.ConnectionError as e:
+        print(f"\n[OpenWebUI error] Connection refused: {e}")
+        if not full_reply_parts:
+            text_queue.put("My AI model isn't connected right now.")
+    except requests.exceptions.HTTPError as e:
+        print(f"\n[OpenWebUI error] HTTP {e.response.status_code}: {e}")
+        if not full_reply_parts:
+            if e.response.status_code in (401, 403):
+                text_queue.put("My API key isn't valid.")
+            else:
+                text_queue.put("I couldn't reach the AI model.")
     except Exception as e:
         print(f"\n[OpenWebUI error] {e}")
         if not full_reply_parts:
-            err = "I couldn't reach OpenWebUI."
-            full_reply_parts.append(err)
-            text_queue.put(err)
+            text_queue.put("I couldn't reach OpenWebUI.")
+
 
     print()
     if buffer.strip() and not stop_event.is_set():
