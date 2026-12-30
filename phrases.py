@@ -47,3 +47,24 @@ WEB_TRIGGERS = (
     "price",
     "who won",
 )
+
+COMMANDS = [
+    # Apps
+    (["open firefox", "launch firefox", "open fire fox", "launch fire fox"],                ["firefox"]),
+    (["open vs code", "open vscode", "launch vs code", "launch vscode"],                    ["code"]),
+
+    # Media
+    (["pause music", "play music"],                     ["playerctl", "play-pause"]),
+    (["next song"],                                     ["playerctl", "next"]),
+    (["previous song"],                                 ["playerctl", "previous"]),
+
+    # Audio toggle
+    (["mute audio", "unmute audio"],                    ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]),
+]
+
+LEVEL_WORDS = {
+    "up":         ("up", "turn up", "increase", "raise", "higher", "bump", "louder", "brighter"),
+    "down":       ("down", "turn down", "reduce", "decrease", "lower", "drop", "quieter", "softer", "dim", "dimmer"),
+    "volume":     ("volume", "louder", "quieter", "softer"),
+    "brightness": ("brightness", "brighter", "dim", "dimmer"),
+}

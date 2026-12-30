@@ -18,6 +18,8 @@ from PyQt6.QtWidgets import QApplication
 
 from overlay import Bridge, VoiceOverlay
 from phrases import WAKE_MODEL, WAKE_THRESHOLD, END_PHRASES, WEB_TRIGGERS
+from actions import handle_action
+
 
 def _load_env(path: str = ".env"):
     if not os.path.exists(path):
@@ -386,6 +388,10 @@ def audio_loop(bridge: Bridge):
             if any(phrase in lower for phrase in END_PHRASES):
                 print("[Conversation ended]")
                 break
+
+            if handle_action(lower, bridge, KOKORO_URL, KOKORO_VOICE, _clean_for_tts, _play_wav_with_level):
+                continue
+
 
             history.append({"role": "user", "content": text})
             if len(history) > MAX_HISTORY_MESSAGES:
