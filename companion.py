@@ -119,6 +119,8 @@ def _play_wav_with_level(wav_bytes: bytes, bridge: Bridge, stop_event: threading
     proc = subprocess.Popen(
         ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-"],
         stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     active_proc[0] = proc
 
@@ -355,6 +357,9 @@ def audio_loop(bridge: Bridge):
     stt = WhisperModel("small.en", device="cpu", compute_type="int8")
     print(f"Ready. Say '{WAKE_MODEL.replace('_', ' ')}' to activate.")
 
+    read_stop = threading.Event()
+    read_active = threading.Event()
+
     while True:
         # 1. Idle listen for wake word
         triggered = False
@@ -365,6 +370,9 @@ def audio_loop(bridge: Bridge):
                 preds = oww.predict(pcm)
                 if preds.get(WAKE_MODEL, 0.0) >= WAKE_THRESHOLD:
                     oww.reset()
+                    if read_active.is_set():
+                        read_stop.set()
+                        print("[Reading interrupted]")
                     triggered = True
 
         # 2. Active conversation loop
@@ -386,12 +394,23 @@ def audio_loop(bridge: Bridge):
             print(f"[You] {text}")
             lower = text.lower().strip(".,!? ")
             if any(phrase in lower for phrase in END_PHRASES):
+                read_stop.set()
                 print("[Conversation ended]")
                 break
 
-            if handle_action(lower, bridge, KOKORO_URL, KOKORO_VOICE, _clean_for_tts, _play_wav_with_level):
+            if handle_action(
+                lower,
+                bridge,
+                KOKORO_URL,
+                KOKORO_VOICE,
+                _clean_for_tts,
+                _play_wav_with_level,
+                stop_event=read_stop,
+                active_event=read_active,
+            ):
+                if read_active.is_set():
+                    break  # Return to wake-word listener so "hey jarvis" interrupts reading
                 continue
-
 
             history.append({"role": "user", "content": text})
             if len(history) > MAX_HISTORY_MESSAGES:
@@ -404,7 +423,8 @@ def audio_loop(bridge: Bridge):
             if interrupted:
                 continue
 
-        bridge.hide_overlay.emit()
+        if not read_active.is_set():
+            bridge.hide_overlay.emit()
         time.sleep(0.3)
 
 
