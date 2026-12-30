@@ -90,6 +90,12 @@ def _extract_chapters(epub_path: str) -> list[list[str]]:
     return chapters
 
 
+def _clean_title(path: str) -> str:
+    name = os.path.splitext(os.path.basename(path))[0]
+    name = re.sub(r"[\[\(\{].*?[\]\)\}]", "", name)
+    return re.sub(r"\s+", " ", name).strip(" -_")
+
+
 def handle_read(
     lower: str,
     speak_fn,
@@ -135,7 +141,10 @@ def handle_read(
 
     def _reader_worker():
         nonlocal ch_idx, s_idx
-        print(f"[Reading] {os.path.basename(path)} | Ch {ch_idx + 1}, sentence {s_idx + 1}")
+        # print(f"[Reading] {os.path.basename(path)} | Ch {ch_idx + 1}, sentence {s_idx + 1}")
+        if not (stop_event and stop_event.is_set()):
+            speak_fn(f"Now reading {_clean_title(path)}, chapter {ch_idx + 1}.")
+
         chunk = chapters[ch_idx][s_idx : s_idx + count]
         completed = 0
         try:

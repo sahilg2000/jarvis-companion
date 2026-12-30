@@ -117,17 +117,32 @@ def _speak_text(text: str, kokoro_url: str, kokoro_voice: str, clean_fn, play_fn
     play_fn(r.content, bridge, stop_event or threading.Event(), [None])
 
 
-def _set_level(lower: str) -> bool:
+def _set_level(lower: str) -> str | None:
     is_volume = any(w in lower for w in LEVEL_WORDS["volume"])
     is_brightness = any(w in lower for w in LEVEL_WORDS["brightness"])
     if not (is_volume or is_brightness):
-        return False
+        return None
+
+    target = "volume" if is_volume else "brightness"
+
+    is_max = any(w in lower for w in LEVEL_WORDS["max"])
+    is_min = any(w in lower for w in LEVEL_WORDS["min"])
 
     is_up = any(w in lower for w in LEVEL_WORDS["up"])
     is_down = any(w in lower for w in LEVEL_WORDS["down"])
+
     match = PCT_RE.search(lower)
 
-    if is_up or is_down:
+    if is_max or is_min:
+        pct = 100 if is_max else (0 if is_volume else 1)
+        cmd = (
+            ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{pct}%"]
+            if is_volume
+            else ["brightnessctl", "set", f"{pct}%"]
+        )
+        msg = f"Setting {target} to {'maximum' if is_max else 'minimum'}."
+    elif is_up or is_down:
+
         step = max(1, min(100, int(match.group(1)))) if match else 10
         if is_volume:
             arg = f"{step}%+" if is_up else f"{step}%-"
@@ -135,6 +150,7 @@ def _set_level(lower: str) -> bool:
         else:
             arg = f"+{step}%" if is_up else f"{step}%-"
             cmd = ["brightnessctl", "set", arg]
+        msg = f"{'Increasing' if is_up else 'Reducing'} {target} by {step} percent."
     elif match:
         pct = max(0 if is_volume else 1, min(100, int(match.group(1))))
         cmd = (
@@ -142,11 +158,13 @@ def _set_level(lower: str) -> bool:
             if is_volume
             else ["brightnessctl", "set", f"{pct}%"]
         )
+        msg = f"Setting {target} to {pct} percent."
     else:
-        return False
+        return None
 
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return True
+    return msg
+
 
 
 def handle_action(
@@ -163,10 +181,18 @@ def handle_action(
     for triggers, cmd in COMMANDS:
         if any(t in lower for t in triggers):
             subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            print(f"[Launched] {cmd[0]}")
+            msg = f"Opening {cmd[0]}." if len(cmd) == 1 else "Done."
+            print(f"[Action] {msg}")
+            _speak_text(msg, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge)
             return True
 
     if _report_status(lower, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge):
+        return True
+
+    msg = _set_level(lower)
+    if msg:
+        print(f"[Action] {msg}")
+        _speak_text(msg, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge)
         return True
 
     if _set_level(lower):

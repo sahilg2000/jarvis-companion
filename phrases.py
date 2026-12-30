@@ -65,9 +65,12 @@ COMMANDS = [
 LEVEL_WORDS = {
     "up":         ("up", "turn up", "increase", "raise", "higher", "bump", "louder", "brighter"),
     "down":       ("down", "turn down", "reduce", "decrease", "lower", "drop", "quieter", "softer", "dim", "dimmer"),
+    "max":        ("max", "maximum", "full", "all the way up"),
+    "min":        ("min", "minimum", "lowest", "all the way down"),
     "volume":     ("volume", "louder", "quieter", "softer"),
     "brightness": ("brightness", "brighter", "dim", "dimmer"),
 }
+
 
 STATUS_WORDS = {
     "ask":        ("what is", "what's", "current", "check", "tell me", "report", "status", "how much", "usage"),
