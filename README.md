@@ -26,3 +26,34 @@ A local, wake-word-activated voice assistant for Linux built with OpenWakeWord, 
    python3 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
+   ```
+3. **Configure environment:**
+   Copy `.env.example` to `.env` and set your OpenWebUI API key:
+   ```env
+   OWUI_API_KEY=your_api_key_here
+   ```
+4. **Adjust hardware/model settings** in `companion.py` if needed (`MIC_NAME`, `OWUI_MODEL`, `KOKORO_VOICE`). For 4 GB VRAM GPUs, use a 3B–4B quantized model (e.g., `qwen2.5:3b`) so inference stays 100% on GPU.
+
+## Usage
+
+```bash
+python3 companion.py
+```
+
+Say **"hey jarvis"**, then try:
+- *"Open Firefox"* / *"Pause music"* / *"Mute audio"*
+- *"Increase volume by 20 percent"* / *"Maximum brightness"*
+- *"What is my current storage?"* / *"Tell me system performance"*
+- *"Read Harry Potter chapter 1"* / *"Resume reading"*
+- *"Thanks, bye"* (ends the active conversation)
+
+## Recommended `.gitignore`
+
+```text
+.env
+.webui_secret_key
+epub_state.json
+__pycache__/
+.venv/
+.vscode/
+```
