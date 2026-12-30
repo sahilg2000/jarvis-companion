@@ -68,3 +68,14 @@ LEVEL_WORDS = {
     "volume":     ("volume", "louder", "quieter", "softer"),
     "brightness": ("brightness", "brighter", "dim", "dimmer"),
 }
+
+STATUS_WORDS = {
+    "ask":        ("what is", "what's", "current", "check", "tell me", "report", "status", "how much", "usage"),
+    "volume":     ("volume",),
+    "brightness": ("brightness",),
+    "ram":        ("ram", "memory"),
+    "disk":       ("rom", "disk", "storage"),
+    "cpu":        ("cpu", "processor", "load"),
+    "gpu":        ("gpu", "graphics"),
+    "system":     ("system", "performance", "stats", "specs"),
+}

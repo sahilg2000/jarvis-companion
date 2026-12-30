@@ -8,7 +8,8 @@ import requests
 from bs4 import BeautifulSoup
 import ebooklib
 from ebooklib import epub
-from phrases import COMMANDS, LEVEL_WORDS
+import shutil
+from phrases import COMMANDS, LEVEL_WORDS, STATUS_WORDS
 
 BOOKS_DIRS = [
     os.path.expanduser("~/Books"),
@@ -35,6 +36,99 @@ def _load_state() -> dict:
 def _save_state(state: dict):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
+
+
+def _run(cmd: list[str]) -> str:
+    try:
+        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=3).strip()
+    except (subprocess.SubprocessError, FileNotFoundError):
+        return ""
+
+
+def _get_volume_status() -> str:
+    out = _run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+    if not out:
+        return "Volume unavailable."
+    pct = round(float(out.split()[1]) * 100)
+    return f"Volume is at {pct} percent, muted." if "MUTED" in out else f"Volume is at {pct} percent."
+
+
+def _get_brightness_status() -> str:
+    out = _run(["brightnessctl", "-m"])
+    if not out:
+        return "Brightness unavailable."
+    pct = out.split(",")[3].rstrip("%")
+    return f"Brightness is at {pct} percent."
+
+
+def _get_ram_status() -> str:
+    info = {}
+    with open("/proc/meminfo", "r", encoding="utf-8") as f:
+        for line in f:
+            k, v = line.split(":", 1)
+            info[k] = int(v.split()[0])
+    total = info["MemTotal"] / 1024**2
+    used = (info["MemTotal"] - info["MemAvailable"]) / 1024**2
+    return f"RAM is {used:.1f} of {total:.1f} gigabytes used."
+
+
+def _get_disk_status() -> str:
+    total, used, _ = shutil.disk_usage("/")
+    return f"Storage is {used / 1024**3:.0f} of {total / 1024**3:.0f} gigabytes used."
+
+
+def _get_cpu_status() -> str:
+    load = os.getloadavg()[0]
+    return f"CPU load average is {load:.2f}."
+
+
+def _get_gpu_status() -> str:
+    parts = []
+    nv = _run([
+        "nvidia-smi",
+        "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu",
+        "--format=csv,noheader,nounits",
+    ])
+    if nv:
+        util, mem_used, mem_total, temp = [x.strip() for x in nv.split(",")]
+        parts.append(f"NVIDIA GPU is at {util} percent, {mem_used} of {mem_total} megabytes VRAM, {temp} degrees Celsius.")
+
+    # Intel iGPU (no sudo needed; reads current/max clock from sysfs)
+    for card in sorted(os.listdir("/sys/class/drm")):
+        cur = f"/sys/class/drm/{card}/gt_cur_freq_mhz"
+        mx = f"/sys/class/drm/{card}/gt_max_freq_mhz"
+        if os.path.exists(cur) and os.path.exists(mx):
+            with open(cur) as fc, open(mx) as fm:
+                parts.append(f"Intel GPU is running at {fc.read().strip()} of {fm.read().strip()} megahertz.")
+            break
+
+    return " ".join(parts) or "GPU stats unavailable."
+
+
+def _report_status(lower: str, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge) -> bool:
+    if not any(w in lower for w in STATUS_WORDS["ask"]):
+        return False
+
+    checks = [
+        ("volume", _get_volume_status),
+        ("brightness", _get_brightness_status),
+        ("ram", _get_ram_status),
+        ("disk", _get_disk_status),
+        ("cpu", _get_cpu_status),
+        ("gpu", _get_gpu_status),
+    ]
+    is_system = any(w in lower for w in STATUS_WORDS["system"])
+    reports = [
+        fn() for key, fn in checks
+        if is_system or any(w in lower for w in STATUS_WORDS[key])
+    ]
+    if not reports:
+        return False
+
+    msg = " ".join(reports)
+    print(f"[Status] {msg}")
+    _speak_text(msg, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge)
+    return True
 
 
 def _list_epubs() -> list[str]:
@@ -133,7 +227,10 @@ def handle_action(lower: str, bridge, kokoro_url: str, kokoro_voice: str, clean_
             subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             print(f"[Launched] {cmd[0]}")
             return True
-        
+    
+    if _report_status(lower, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge):
+        return True
+
     if _set_level(lower):
         return True
 
