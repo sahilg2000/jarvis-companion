@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QApplication
 from overlay import Bridge, VoiceOverlay
 from phrases import WAKE_MODEL, WAKE_THRESHOLD, END_PHRASES, WEB_TRIGGERS
 from actions import handle_action
+from tts import synthesize
 
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
@@ -45,8 +46,6 @@ if not OWUI_API_KEY:
     print("[Warning] Missing OWUI_API_KEY in .env. AI chat disabled; local commands still work.")
 
 OWUI_MODEL = "jarvis"
-KOKORO_URL = "http://127.0.0.1:8880/v1/audio/speech"
-KOKORO_VOICE = "am_liam(2)+bm_fable(1)+af_bella(0.5)"
 
 VOICE_SYSTEM_PROMPT = (
     "You are responding through text-to-speech in a live spoken conversation. "
@@ -80,16 +79,6 @@ def get_mic_device():
     return None  # fallback to system default
 
 MIC_DEVICE = get_mic_device()
-
-
-def _clean_for_tts(text: str) -> str:
-    """Strip markdown noise and normalize smart punctuation for Kokoro."""
-    text = text.replace("\u2019", "'").replace("\u2018", "'")
-    text = text.replace("\u201c", '"').replace("\u201d", '"')
-    text = text.replace("\u2014", ", ").replace("\u2013", ", ")
-    text = re.sub(r"[`*_#]+", "", text)
-    return text.strip()
-
 
 def _parse_wav(wav_bytes: bytes) -> tuple[bytes, int, int, int]:
     """Return (pcm_frames, sample_rate, channels, sample_width)."""
@@ -204,20 +193,10 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
             if sentence is None:
                 audio_queue.put(None)
                 break
-            cleaned = _clean_for_tts(sentence)
-            if not cleaned:
-                continue
-            try:
-                r = requests.post(
-                    KOKORO_URL,
-                    json={"model": "kokoro", "input": cleaned, "voice": KOKORO_VOICE, "response_format": "wav"},
-                    timeout=60,
-                )
-                r.raise_for_status()
-                if not stop_event.is_set():
-                    audio_queue.put(r.content)
-            except Exception as e:
-                print(f"\n[TTS error] {e}")
+            wav = synthesize(sentence)
+            if wav and not stop_event.is_set():
+                audio_queue.put(wav)
+
 
     def _play_worker():
         while not stop_event.is_set():
@@ -422,9 +401,6 @@ def audio_loop(bridge: Bridge):
             if handle_action(
                 lower,
                 bridge,
-                KOKORO_URL,
-                KOKORO_VOICE,
-                _clean_for_tts,
                 _play_wav_with_level,
                 stop_event=read_stop,
                 active_event=read_active,

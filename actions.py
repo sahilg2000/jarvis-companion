@@ -6,6 +6,9 @@ import requests
 import shutil
 from epub_reader import handle_read
 from phrases import COMMANDS, LEVEL_WORDS, STATUS_WORDS
+from tts import synthesize
+
+from epub_reader import handle_read
 
 PCT_RE = re.compile(r"(\d{1,3})\s*(?:%|percent)?")
 
@@ -65,7 +68,6 @@ def _get_gpu_status() -> str:
         util, mem_used, mem_total, temp = [x.strip() for x in nv.split(",")]
         parts.append(f"NVIDIA GPU is at {util} percent, {mem_used} of {mem_total} megabytes VRAM, {temp} degrees Celsius.")
 
-    # Intel iGPU (no sudo needed; reads current/max clock from sysfs)
     for card in sorted(os.listdir("/sys/class/drm")):
         cur = f"/sys/class/drm/{card}/gt_cur_freq_mhz"
         mx = f"/sys/class/drm/{card}/gt_max_freq_mhz"
@@ -77,7 +79,16 @@ def _get_gpu_status() -> str:
     return " ".join(parts) or "GPU stats unavailable."
 
 
-def _report_status(lower: str, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge) -> bool:
+def _speak_text(text: str, play_fn, bridge, stop_event=None):
+    if stop_event and stop_event.is_set():
+        return
+    wav = synthesize(text)
+    if not wav or (stop_event and stop_event.is_set()):
+        return
+    play_fn(wav, bridge, stop_event or threading.Event(), [None])
+
+
+def _report_status(lower: str, play_fn, bridge) -> bool:
     if not any(w in lower for w in STATUS_WORDS["ask"]):
         return False
 
@@ -99,26 +110,9 @@ def _report_status(lower: str, kokoro_url, kokoro_voice, clean_fn, play_fn, brid
 
     msg = " ".join(reports)
     print(f"[Status] {msg}")
-    _speak_text(msg, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge)
+    _speak_text(msg, play_fn, bridge)
     return True
 
-
-def _speak_text(text: str, kokoro_url: str, kokoro_voice: str, clean_fn, play_fn, bridge, stop_event=None):
-    if stop_event and stop_event.is_set():
-        return
-    try:
-        r = requests.post(
-            kokoro_url,
-            json={"model": "kokoro", "input": clean_fn(text), "voice": kokoro_voice, "response_format": "wav"},
-            timeout=60,
-        )
-        r.raise_for_status()
-    except Exception as e:
-        print(f"[TTS error] {e}")
-        return
-    if stop_event and stop_event.is_set():
-        return
-    play_fn(r.content, bridge, stop_event or threading.Event(), [None])
 
 def _set_level(lower: str) -> str | None:
     is_volume = any(w in lower for w in LEVEL_WORDS["volume"])
@@ -127,13 +121,10 @@ def _set_level(lower: str) -> str | None:
         return None
 
     target = "volume" if is_volume else "brightness"
-
     is_max = any(w in lower for w in LEVEL_WORDS["max"])
     is_min = any(w in lower for w in LEVEL_WORDS["min"])
-
     is_up = any(w in lower for w in LEVEL_WORDS["up"])
     is_down = any(w in lower for w in LEVEL_WORDS["down"])
-
     match = PCT_RE.search(lower)
 
     if is_max or is_min:
@@ -145,7 +136,6 @@ def _set_level(lower: str) -> str | None:
         )
         msg = f"Setting {target} to {'maximum' if is_max else 'minimum'}."
     elif is_up or is_down:
-
         step = max(1, min(100, int(match.group(1)))) if match else 10
         if is_volume:
             arg = f"{step}%+" if is_up else f"{step}%-"
@@ -169,41 +159,34 @@ def _set_level(lower: str) -> str | None:
     return msg
 
 
-
 def handle_action(
     lower: str,
     bridge,
-    kokoro_url: str,
-    kokoro_voice: str,
-    clean_fn,
     play_fn,
     stop_event: threading.Event | None = None,
     active_event: threading.Event | None = None,
 ) -> bool:
-    """Return True if a local command handled the utterance."""
     for triggers, cmd in COMMANDS:
         if any(t in lower for t in triggers):
             subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             msg = f"Opening {cmd[0]}." if len(cmd) == 1 else "Done."
             print(f"[Action] {msg}")
-            _speak_text(msg, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge)
+            _speak_text(msg, play_fn, bridge)
             return True
 
     if _report_status(lower, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge):
+    if _report_status(lower, play_fn, bridge):
         return True
 
     msg = _set_level(lower)
     if msg:
         print(f"[Action] {msg}")
-        _speak_text(msg, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge)
-        return True
-
-    if _set_level(lower):
+        _speak_text(msg, play_fn, bridge)
         return True
 
     if handle_read(
         lower,
-        lambda s: _speak_text(s, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge, stop_event),
+        lambda s: _speak_text(s, play_fn, bridge, stop_event),
         stop_event=stop_event,
         active_event=active_event,
     ):
