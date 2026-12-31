@@ -82,3 +82,17 @@ STATUS_WORDS = {
     "gpu":        ("gpu", "graphics"),
     "system":     ("system", "performance", "stats", "specs"),
 }
+
+WEATHER_WORDS = {
+    "any": (
+        "weather", "temperature", "temp", "forecast",
+        "rain", "raining", "umbrella", "wind", "windy",
+        "humidity", "humid", "snow", "sunny", "cloudy", "storm",
+    ),
+    "rain": ("rain", "raining", "umbrella"),
+    "temp": ("temperature", "temp"),
+    "wind": ("wind", "windy"),
+    "humidity": ("humidity", "humid"),
+    "tomorrow": ("tomorrow",),
+}
+

@@ -2,13 +2,13 @@ import os
 import re
 import subprocess
 import threading
-import requests
 import shutil
-from epub_reader import handle_read
 from phrases import COMMANDS, LEVEL_WORDS, STATUS_WORDS
 from tts import synthesize
 
 from epub_reader import handle_read
+from weather import handle_weather
+
 
 PCT_RE = re.compile(r"(\d{1,3})\s*(?:%|percent)?")
 
@@ -174,7 +174,12 @@ def handle_action(
             _speak_text(msg, play_fn, bridge)
             return True
 
-    if _report_status(lower, kokoro_url, kokoro_voice, clean_fn, play_fn, bridge):
+    weather_msg = handle_weather(lower)
+    if weather_msg:
+        print(f"[Weather] {weather_msg}")
+        _speak_text(weather_msg, play_fn, bridge)
+        return True
+
     if _report_status(lower, play_fn, bridge):
         return True
 
