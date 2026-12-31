@@ -19,7 +19,7 @@ def _ease_in_back(t: float) -> float:
 class HopAnimator:
     """Tracks hop-in / hop-out progress (0.0 = tucked in taskbar, 1.0 = resting)."""
 
-    def __init__(self, enter_dur: float = 0.38, exit_dur: float = 0.28):
+    def __init__(self, enter_dur: float = 0.65, exit_dur: float = 0.45):
         self.enter_dur = enter_dur
         self.exit_dur = exit_dur
         self.mode = "hidden"  # "hidden", "entering", "visible", "exiting"

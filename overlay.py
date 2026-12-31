@@ -31,13 +31,15 @@ class VoiceOverlay(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
-        self.canvas_size = 156
+        self.canvas_size = 240
         self.resize(self.canvas_size, self.canvas_size)
         self._anchor_bottom_right()
 
         self.palette = get_theme(COLOR_THEME)
-        self.animator = HopAnimator(enter_dur=0.38, exit_dur=0.28)
-        self.y_offset = 95.0
+        self.animator = HopAnimator(enter_dur=0.65, exit_dur=0.45)  # slower hop
+        self.y_offset = 175.0
+
+        self.y_offset = 140.0
         self.scale = 0.0
 
         self.state = "listening"
@@ -52,7 +54,7 @@ class VoiceOverlay(QWidget):
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(16)  # ~60 fps
+        self.timer.start(8)  # ~60 fps
 
     def _anchor_bottom_right(self):
         avail = QApplication.primaryScreen().availableGeometry()
@@ -106,7 +108,7 @@ class VoiceOverlay(QWidget):
 
         cx = self.width() / 2.0
         cy = (self.height() / 2.0) + self.y_offset
-        base_r = 46.0
+        base_r = 52.0               # orb radius
 
         if self.state == "thinking":
             r = (base_r + 2.0 * math.sin(self.phase * 1.4)) * self.scale
@@ -122,13 +124,18 @@ class VoiceOverlay(QWidget):
         painter.setClipRect(0, 0, self.width(), self.height())
 
         # Outer soft ambient glow
-        halo_r = r + (22.0 + self.smooth_level * 8.0) * self.scale
+        halo_r = r + (34.0 + self.smooth_level * 10.0) * self.scale
         halo = QRadialGradient(QPointF(cx, cy), halo_r)
-        halo.setColorAt(0.55, halo_col)
-        halo.setColorAt(1.0, QColor(halo_col.red(), halo_col.green(), halo_col.blue(), 0))
+        hr, hg, hb, ha = halo_col.red(), halo_col.green(), halo_col.blue(), halo_col.alpha()
+        halo.setColorAt(0.0,  QColor(hr, hg, hb, int(ha * 0.75)))
+        halo.setColorAt(0.58, QColor(hr, hg, hb, int(ha * 0.45)))
+        halo.setColorAt(0.76, QColor(hr, hg, hb, int(ha * 0.16)))
+        halo.setColorAt(0.90, QColor(hr, hg, hb, int(ha * 0.04)))
+        halo.setColorAt(1.0,  QColor(hr, hg, hb, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(halo)
         painter.drawEllipse(QPointF(cx, cy), halo_r, halo_r)
+
 
         # Clip inside the orb circle
         orb_path = QPainterPath()
