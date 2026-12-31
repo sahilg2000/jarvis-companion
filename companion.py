@@ -20,6 +20,9 @@ from overlay import Bridge, VoiceOverlay
 from phrases import WAKE_MODEL, WAKE_THRESHOLD, END_PHRASES, WEB_TRIGGERS
 from actions import handle_action
 
+os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
+
+
 
 def _load_env(path: str = ".env"):
     if not os.path.exists(path):
