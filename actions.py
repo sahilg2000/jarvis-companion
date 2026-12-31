@@ -106,16 +106,19 @@ def _report_status(lower: str, kokoro_url, kokoro_voice, clean_fn, play_fn, brid
 def _speak_text(text: str, kokoro_url: str, kokoro_voice: str, clean_fn, play_fn, bridge, stop_event=None):
     if stop_event and stop_event.is_set():
         return
-    r = requests.post(
-        kokoro_url,
-        json={"model": "kokoro", "input": clean_fn(text), "voice": kokoro_voice, "response_format": "wav"},
-        timeout=60,
-    )
-    r.raise_for_status()
+    try:
+        r = requests.post(
+            kokoro_url,
+            json={"model": "kokoro", "input": clean_fn(text), "voice": kokoro_voice, "response_format": "wav"},
+            timeout=60,
+        )
+        r.raise_for_status()
+    except Exception as e:
+        print(f"[TTS error] {e}")
+        return
     if stop_event and stop_event.is_set():
         return
     play_fn(r.content, bridge, stop_event or threading.Event(), [None])
-
 
 def _set_level(lower: str) -> str | None:
     is_volume = any(w in lower for w in LEVEL_WORDS["volume"])
