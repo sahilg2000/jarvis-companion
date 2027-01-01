@@ -8,6 +8,7 @@ import numpy as np
 import sounddevice as sd
 
 from overlay import Bridge
+from personality import CURRENT
 from phrases import WAKE_MODEL, WAKE_THRESHOLD
 
 # --- AUDIO CONFIG ---
@@ -110,16 +111,35 @@ def play_wav_with_level(wav_bytes: bytes, bridge: Bridge, stop_event: threading.
 
 
 def play_chime(kind: str):
-    """Play a short non-blocking tone: 'wake' (rising) or 'dismiss' (falling)."""
-    sr = 24000
-    notes = (523.25, 659.25) if kind == "wake" else (587.33, 440.0)  # C5->E5 / D5->A4
-    parts = []
-    for freq in notes:
-        t = np.linspace(0, 0.085, int(sr * 0.085), endpoint=False)
-        env = np.sin(np.pi * t / 0.085) ** 1.5  # soft fade in/out so it doesn't click
-        parts.append(0.18 * np.sin(2 * np.pi * freq * t) * env)
-    tone = np.concatenate(parts).astype(np.float32)
-    sd.play(tone, samplerate=sr, blocking=False)
+    """Play a warm, soft low-mid chime."""
+    sr = 44100
+    notes = CURRENT.wake_tone if kind == "wake" else CURRENT.dismiss_tone
+
+    note_dur = 0.65
+    overlap = 0.070
+    total_len = int(sr * (overlap * (len(notes) - 1) + note_dur))
+    mix = np.zeros(total_len, dtype=np.float32)
+
+    for i, freq in enumerate(notes):
+        start = int(i * overlap * sr)
+        n = int(note_dur * sr)
+        t = np.linspace(0, note_dur, n, endpoint=False)
+
+        # Gentle 30ms fade-in, smooth fade-out (no sharp transient)
+        env = (1.0 - np.exp(-t / 0.030)) * np.exp(-t / 0.120)
+
+        # Pure fundamental + subtle warmth only (no piercing upper harmonics)
+        voice = (
+            0.80 * np.sin(2 * np.pi * freq * t)
+            + 0.20 * np.sin(2 * np.pi * (freq * 1.003) * t)
+        )
+        mix[start:start + n] += (voice * env).astype(np.float32)
+
+    peak = np.max(np.abs(mix))
+    if peak > 0:
+        mix = (mix / peak) * 0.30
+
+    sd.play(mix, samplerate=sr, blocking=False)
 
 
 def record_utterance(bridge: Bridge, wait_timeout: float) -> np.ndarray | None:

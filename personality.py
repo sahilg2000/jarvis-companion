@@ -8,6 +8,9 @@ class Personality:
     model: str      # OpenWebUI / Ollama model name
     traits: str     # personality-specific instructions
     speed: float = 1.28
+    wake_tone: tuple[float, ...] = (293.66, 392.0, 440.0)     # D4 -> G4 -> A4
+    dismiss_tone: tuple[float, ...] = (329.63, 293.66, 246.94) # E4 -> D4 -> B3
+
 
     @property
     def system_prompt(self) -> str:
