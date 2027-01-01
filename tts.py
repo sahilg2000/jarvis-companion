@@ -4,8 +4,6 @@ import requests
 from personality import CURRENT
 
 KOKORO_URL = "http://127.0.0.1:8880/v1/audio/speech"
-KOKORO_VOICE = "am_liam(2)+bm_fable(1)+af_bella(0.5)"
-KOKORO_SPEED = 1.28
 _EMOJI_RE = re.compile(
     "["
     "\U0001F300-\U0001FAFF"

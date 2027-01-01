@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QApplication
 from overlay import Bridge, VoiceOverlay
 from phrases import WAKE_MODEL, WAKE_THRESHOLD, END_PHRASES, WEB_TRIGGERS
 from actions import handle_action
-from tts import synthesize
+from tts import synthesize, KOKORO_URL
 from personality import CURRENT
 
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
@@ -46,18 +46,6 @@ OWUI_API_KEY = os.getenv("OWUI_API_KEY", "").strip()
 if not OWUI_API_KEY:
     print("[Warning] Missing OWUI_API_KEY in .env. AI chat disabled; local commands still work.")
 
-OWUI_MODEL = "jarvis"
-
-VOICE_SYSTEM_PROMPT = (
-    "You are responding through text-to-speech in a live spoken conversation. "
-    "Write strictly for the ear: use natural, flowing sentences like a podcast host or sharp conversation partner. "
-    "Do not use markdown, asterisks, bullet points, numbered lists, headers, or code blocks. "
-    "Keep answers concise unless asked to go deeper."
-    "Always report temperatures in Celsius only (convert from Fahrenheit if search results use it). "
-    "Never output citation brackets like [1] or mention sources."
-    "Never use emojis or emoticons."
-)
-
 SAMPLE_RATE = 16000
 CHUNK = 1280  # 80ms frames required by openWakeWord
 SILENCE_THRESHOLD = 0.015
@@ -75,6 +63,32 @@ SENTENCE_END_RE = re.compile(r"(?<=[.!?\n])\s+")
 
 # Use system mic
 MIC_NAME = "hw:1,7"
+
+def wait_for_services(timeout: float = 120.0):
+    base_kokoro = KOKORO_URL.split("/v1/")[0]  # http://127.0.0.1:8880
+    checks = {
+        "OpenWebUI": "http://127.0.0.1:8080/health",
+        "Kokoro TTS": f"{base_kokoro}/health",
+    }
+    pending = set(checks)
+    deadline = time.monotonic() + timeout
+    print("Waiting for OpenWebUI & Kokoro TTS...")
+
+    while pending and time.monotonic() < deadline:
+        for name in list(pending):
+            try:
+                r = requests.get(checks[name], timeout=2)
+                if r.status_code < 500:
+                    print(f"[OK] {name} ready.")
+                    pending.remove(name)
+            except requests.RequestException:
+                pass
+        if pending:
+            time.sleep(1.0)
+
+    if pending:
+        print(f"[Warning] Timed out waiting for: {', '.join(pending)}. Starting anyway.")
+
 
 def get_mic_device():
     for i, d in enumerate(sd.query_devices()):
@@ -357,6 +371,7 @@ def audio_loop(bridge: Bridge):
     print("Loading wake word & Whisper (small.en, int8 CPU)...")
     oww = OWWModel(wakeword_models=[WAKE_MODEL], inference_framework="onnx")
     stt = WhisperModel("small.en", device="cpu", compute_type="int8")
+    wait_for_services()
     print(f"Ready. Say '{WAKE_MODEL.replace('_', ' ')}' to activate.")
 
     read_stop = threading.Event()
