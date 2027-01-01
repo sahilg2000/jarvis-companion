@@ -5,10 +5,7 @@ from PyQt6.QtWidgets import QApplication, QWidget
 
 from colors import get_theme
 from animator import HopAnimator
-
-# --- SELECT COLOR THEME ---
-# Options: "blue", "crimson", "emerald", "amber", "violet", "cyan", "evil"
-COLOR_THEME = "evil"
+from personality import CURRENT
 
 
 class Bridge(QObject):
@@ -35,7 +32,7 @@ class VoiceOverlay(QWidget):
         self.resize(self.canvas_size, self.canvas_size)
         self._anchor_bottom_right()
 
-        self.palette = get_theme(COLOR_THEME)
+        self.palette = get_theme(CURRENT.color)
         self.animator = HopAnimator(enter_dur=0.65, exit_dur=0.45)  # slower hop
         self.y_offset = 175.0
 

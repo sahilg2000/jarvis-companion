@@ -124,7 +124,7 @@ THEMES = {
             "cloud_c": QColor(165, 220, 245, 165),
         },
     },
-        "evil": {
+    "dark-red": {
         "speaking": {
             "halo": QColor(220, 10, 20, 110),
             "base_top": QColor(12, 2, 4),

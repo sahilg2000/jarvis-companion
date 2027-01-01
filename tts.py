@@ -1,6 +1,8 @@
 import re
 import requests
 
+from personality import CURRENT
+
 KOKORO_URL = "http://127.0.0.1:8880/v1/audio/speech"
 KOKORO_VOICE = "am_liam(2)+bm_fable(1)+af_bella(0.5)"
 KOKORO_SPEED = 1.28
@@ -26,20 +28,19 @@ def clean_for_tts(text: str) -> str:
     return text.strip()
 
 
-def synthesize(text: str, timeout: int = 60) -> bytes | None:
+def synthesize(text: str, timeout: int = 60, voice: str = CURRENT.voice, speed: float = CURRENT.speed) -> bytes | None:
     cleaned = clean_for_tts(text)
     if not cleaned:
         return None
     try:
         r = requests.post(
             KOKORO_URL,
-            json={
-                "model": "kokoro",
-                "input": cleaned,
-                "voice": KOKORO_VOICE,
-                "speed": KOKORO_SPEED,
-                "response_format": "wav",
-            },
+            json={"model": "kokoro", 
+                    "input": cleaned, 
+                    "voice": voice, 
+                    "speed": speed, 
+                    "response_format": "wav",
+                },
             timeout=timeout,
         )
         r.raise_for_status()

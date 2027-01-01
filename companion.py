@@ -20,6 +20,7 @@ from overlay import Bridge, VoiceOverlay
 from phrases import WAKE_MODEL, WAKE_THRESHOLD, END_PHRASES, WEB_TRIGGERS
 from actions import handle_action
 from tts import synthesize
+from personality import CURRENT
 
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
@@ -170,15 +171,13 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
     needs_web = any(k in last_msg for k in WEB_TRIGGERS)
     print(f"\n[web_search={needs_web}]")
 
-    messages = [{"role": "system", "content": VOICE_SYSTEM_PROMPT}] + history
-
-    payload = {
-        "model": OWUI_MODEL,
-        "messages": messages,
-        "stream": True,
-        "features": {"web_search": needs_web},
-    }
-
+    messages = [{"role": "system", "content": CURRENT.system_prompt}] + history
+    payload = {"model": CURRENT.model, 
+               "messages": messages, 
+               "stream": True, 
+               "features": {"web_search": needs_web}
+            }
+    
     text_queue: queue.Queue = queue.Queue()
     audio_queue: queue.Queue = queue.Queue()
     stop_event = threading.Event()
@@ -255,7 +254,7 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
         listen_thread.join(timeout=0.5)
         return "", False
 
-    print("[Jarvis] ", end="", flush=True)
+    print(f"[{CURRENT.name}] ", end="", flush=True)
     buffer = ""
     try:
         with requests.post(OWUI_URL, headers=headers, json=payload, stream=True, timeout=120) as r:
