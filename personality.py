@@ -16,7 +16,7 @@ class Personality:
     
 # --- SELECT PERSONALITY ---
 # Options: "jarvis", "friday", "mikoshi"
-ACTIVE_PERSONALITY = "jarvis"
+ACTIVE_PERSONALITY = "mikoshi"
 
 BASE_SYSTEM_PROMPT = (
     "You are responding through text-to-speech in a live spoken conversation. "

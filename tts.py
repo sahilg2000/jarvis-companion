@@ -4,19 +4,6 @@ import requests
 
 from personality import CURRENT
 
-KOKORO_BASE_URL = os.getenv("KOKORO_BASE_URL", "http://127.0.0.1:8880").strip().rstrip("/")
-KOKORO_URL = f"{KOKORO_BASE_URL}/v1/audio/speech"
-_EMOJI_RE = re.compile(
-    "["
-    "\U0001F300-\U0001FAFF"
-    "\U00002600-\U000027BF"
-    "\U0001F1E6-\U0001F1FF"
-    "\U0000FE0F"
-    "\U0000200D"
-    "]+",
-    flags=re.UNICODE,
-)
-
 def _load_env(path: str):
     if not os.path.exists(path):
         return
@@ -30,6 +17,18 @@ def _load_env(path: str):
 
 _load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
+KOKORO_BASE_URL = os.getenv("KOKORO_BASE_URL", "http://127.0.0.1:8880").strip().rstrip("/")
+KOKORO_URL = f"{KOKORO_BASE_URL}/v1/audio/speech"
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F300-\U0001FAFF"
+    "\U00002600-\U000027BF"
+    "\U0001F1E6-\U0001F1FF"
+    "\U0000FE0F"
+    "\U0000200D"
+    "]+",
+    flags=re.UNICODE,
+)
 
 def clean_for_tts(text: str) -> str:
     text = text.replace("\u2019", "'").replace("\u2018", "'")
