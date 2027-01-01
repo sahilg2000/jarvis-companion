@@ -1,26 +1,30 @@
 # Jarvis Companion
 
-A local, wake-word-activated voice assistant for Linux built with OpenWakeWord, Faster-Whisper, OpenWebUI, and Kokoro TTS. Features a PyQt6 floating orb overlay, local system controls, hardware status readouts, and chapter-level EPUB reading with wake-word barge-in.
+A local, wake-word-activated voice assistant for Linux built with OpenWakeWord, Faster-Whisper, OpenWebUI, and Kokoro-FastAPI. Features a PyQt6 floating orb overlay, local system controls, hardware status readouts, Open-Meteo weather lookups, and chapter-level EPUB reading with wake-word barge-in.
 
 ## Features
 
-- **Wake-word & streaming voice loop:** Listens locally with `openwakeword` (`hey_jarvis`), transcribes via `faster-whisper` (`small.en`, int8 CPU), streams replies from OpenWebUI, and plays audio with Kokoro TTS (`ffplay`).
+- **Wake-word & streaming voice loop:** Listens locally with `openwakeword` (`hey_jarvis`), transcribes via `faster-whisper` (`small.en`, int8 CPU), streams replies from OpenWebUI, and plays audio with Kokoro TTS (`ffplay`). Includes an `_open_mic()` retry loop for raw ALSA capture devices (e.g., `hw:1,0`).
 - **Interruptible barge-in:** Say the wake word mid-reply or mid-book to stop playback immediately and issue a new command.
+- **Speech-clean output:** System prompt and `tts.py` strip markdown, emojis/emoticons, and citation brackets, and enforce Celsius-only temperatures.
+- **Weather (`weather.py`):** Local Open-Meteo geocoding and forecast lookups (current and tomorrow, Celsius, rain chance, and wind speed) triggered by `WEATHER_WORDS` in `phrases.py`.
 - **Local system actions (`phrases.py` / `actions.py`):** Launch apps (`firefox`, `code`), control media (`playerctl`), toggle mute, and adjust volume/brightness by step, percentage, or `max`/`min` with spoken confirmations.
 - **System status readouts:** Ask for current volume, brightness, RAM, storage, CPU load, or dual-GPU stats (NVIDIA via `nvidia-smi`, Intel iGPU via `/sys/class/drm`).
 - **EPUB reader (`epub_reader.py`):** Scans `~/Books` and `~/Downloads`, skips front matter/short pages via spine inspection, supports `"read <book> chapter <N>"` and `"resume/continue reading"`, and saves sentence-level progress in `epub_state.json`.
 
 ## Project Structure
 
-- `companion.py` — Wake-word listener, Whisper STT, OpenWebUI streaming, Kokoro playback, barge-in handling.
-- `actions.py` — Local command execution, volume/brightness control, hardware status reporting.
+- `companion.py` — Wake-word listener, `_open_mic()` ALSA retry helper, Whisper STT, OpenWebUI streaming, playback, barge-in handling.
+- `tts.py` — Kokoro-FastAPI config (URL, voice, speed), emoji/citation/markdown cleanup, and synthesis.
+- `weather.py` — Open-Meteo geocoding and Celsius forecast lookups.
+- `actions.py` — Local command execution, weather dispatch, volume/brightness control, hardware status reporting.
 - `epub_reader.py` — EPUB discovery, chapter filtering, background reading thread, progress persistence.
-- `phrases.py` — Wake word settings, end phrases, web-search triggers, command/status/level word dictionaries.
+- `phrases.py` — Wake word settings, end phrases, web-search triggers, command/status/level/weather word dictionaries.
 - `overlay.py` / `animator.py` / `colors.py` — PyQt6 floating orb UI.
 
 ## Setup
 
-1. **Prerequisites:** Linux with PipeWire (`wpctl`), `brightnessctl`, `playerctl`, `ffmpeg`/`ffplay`, a running OpenWebUI instance (`127.0.0.1:8080`) (or other LLM API key for custom configuration), and Kokoro TTS (`127.0.0.1:8880`).
+1. **Prerequisites:** Linux with PipeWire (`wpctl`), `brightnessctl`, `playerctl`, `ffmpeg`/`ffplay`, `espeak-ng`, a running OpenWebUI instance (`127.0.0.1:8080`) (or other LLM API key for custom configuration), and `remsky/Kokoro-FastAPI` (`127.0.0.1:8880`).
 2. **Install Python dependencies:**
    ```bash
    python3 -m venv .venv
@@ -32,7 +36,9 @@ A local, wake-word-activated voice assistant for Linux built with OpenWakeWord, 
    ```env
    OWUI_API_KEY=your_api_key_here
    ```
-4. **Adjust hardware/model settings** in `companion.py` if needed (`MIC_NAME`, `OWUI_MODEL`, `KOKORO_VOICE`). For 4 GB VRAM GPUs, use a 3B–4B quantized model (e.g., `qwen2.5:3b`) so inference stays 100% on GPU.
+4. **Adjust hardware/model settings:**
+   - In `companion.py`: set `MIC_NAME` (e.g., `"hw:1,0"` for a direct ALSA webcam mic) and `OWUI_MODEL`. For 4 GB VRAM GPUs, use a 3B–4B quantized model (e.g., `qwen2.5:3b`) so inference stays 100% on GPU.
+   - In `tts.py`: set `KOKORO_URL`, `KOKORO_VOICE` (supports Kokoro-FastAPI weighted blends like `am_liam(2)+bm_fable(1)+af_bella(0.5)`), and speed.
 
 ## Usage
 
@@ -41,6 +47,7 @@ python3 companion.py
 ```
 
 Say **"hey jarvis"**, then try:
+- *"What's the weather in San Francisco right now?"* / *"Will it rain tomorrow?"*
 - *"Open Firefox"* / *"Pause music"* / *"Mute audio"*
 - *"Increase volume by 20 percent"* / *"Maximum brightness"*
 - *"What is my current storage?"* / *"Tell me system performance"*
