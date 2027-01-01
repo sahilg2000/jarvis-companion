@@ -3,7 +3,6 @@ import os
 import re
 import sys
 import time
-import json
 import wave
 import queue
 import threading
@@ -20,32 +19,12 @@ from overlay import Bridge, VoiceOverlay
 from phrases import WAKE_MODEL, WAKE_THRESHOLD, END_PHRASES, WEB_TRIGGERS
 from actions import handle_action
 from tts import synthesize, KOKORO_URL
+from llm import is_ready as llm_is_ready, stream_reply
 from personality import CURRENT
 
 os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
-
-
-def _load_env(path: str = ".env"):
-    if not os.path.exists(path):
-        return
-    with open(path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-
-_load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
-
 # --- CONFIG ---
-OWUI_URL = "http://127.0.0.1:8080/api/chat/completions"
-
-OWUI_API_KEY = os.getenv("OWUI_API_KEY", "").strip()
-if not OWUI_API_KEY:
-    print("[Warning] Missing OWUI_API_KEY in .env. AI chat disabled; local commands still work.")
-
 SAMPLE_RATE = 16000
 CHUNK = 1280  # 80ms frames required by openWakeWord
 SILENCE_THRESHOLD = 0.015
@@ -64,11 +43,19 @@ SENTENCE_END_RE = re.compile(r"(?<=[.!?\n])\s+")
 # Use system mic
 MIC_NAME = "hw:1,7"
 
+
+def _http_ok(url: str, timeout: float = 2.0) -> bool:
+    try:
+        return requests.get(url, timeout=timeout).status_code < 500
+    except requests.RequestException:
+        return False
+
+
 def wait_for_services(timeout: float = 120.0):
-    base_kokoro = KOKORO_URL.split("/v1/")[0]  # http://127.0.0.1:8880
+    base_kokoro = KOKORO_URL.split("/v1/")[0]
     checks = {
-        "OpenWebUI": "http://127.0.0.1:8080/health",
-        "Kokoro TTS": f"{base_kokoro}/health",
+        "OpenWebUI": llm_is_ready,
+        "Kokoro TTS": lambda: _http_ok(f"{base_kokoro}/health"),
     }
     pending = set(checks)
     deadline = time.monotonic() + timeout
@@ -76,13 +63,9 @@ def wait_for_services(timeout: float = 120.0):
 
     while pending and time.monotonic() < deadline:
         for name in list(pending):
-            try:
-                r = requests.get(checks[name], timeout=2)
-                if r.status_code < 500:
-                    print(f"[OK] {name} ready.")
-                    pending.remove(name)
-            except requests.RequestException:
-                pass
+            if checks[name]():
+                print(f"[OK] {name} ready.")
+                pending.remove(name)
         if pending:
             time.sleep(1.0)
 
@@ -96,7 +79,9 @@ def get_mic_device():
             return i
     return None  # fallback to system default
 
+
 MIC_DEVICE = get_mic_device()
+
 
 def _parse_wav(wav_bytes: bytes) -> tuple[bytes, int, int, int]:
     """Return (pcm_frames, sample_rate, channels, sample_width)."""
@@ -175,23 +160,13 @@ def _play_wav_with_level(wav_bytes: bytes, bridge: Bridge, stop_event: threading
 
 
 def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str, bool]:
-    """Stream OpenWebUI response, prefetch Kokoro audio per sentence, and allow barge-in."""
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {OWUI_API_KEY}",
-    }
-
+    """Stream LLM response, prefetch Kokoro audio per sentence, and allow barge-in."""
     last_msg = history[-1]["content"].lower() if history else ""
     needs_web = any(k in last_msg for k in WEB_TRIGGERS)
     print(f"\n[web_search={needs_web}]")
 
     messages = [{"role": "system", "content": CURRENT.system_prompt}] + history
-    payload = {"model": CURRENT.model, 
-               "messages": messages, 
-               "stream": True, 
-               "features": {"web_search": needs_web}
-            }
-    
+
     text_queue: queue.Queue = queue.Queue()
     audio_queue: queue.Queue = queue.Queue()
     stop_event = threading.Event()
@@ -212,7 +187,6 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
             wav = synthesize(sentence)
             if wav and not stop_event.is_set():
                 audio_queue.put(wav)
-
 
     def _play_worker():
         while not stop_event.is_set():
@@ -258,64 +232,23 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
     play_thread.start()
     listen_thread.start()
 
-    if not OWUI_API_KEY:
-        print("\n[OpenWebUI error] Missing OWUI_API_KEY in .env.")
-        text_queue.put("My AI model isn't connected. Missing API key.")
-        text_queue.put(None)
-        synth_thread.join()
-        play_thread.join()
-        done_event.set()
-        listen_thread.join(timeout=0.5)
-        return "", False
-
     print(f"[{CURRENT.name}] ", end="", flush=True)
     buffer = ""
     try:
-        with requests.post(OWUI_URL, headers=headers, json=payload, stream=True, timeout=120) as r:
-            r.raise_for_status()
-            r.encoding = "utf-8"
-            for raw_line in r.iter_lines(decode_unicode=True):
-                if stop_event.is_set():
-                    break
-                if not raw_line or not raw_line.startswith("data:"):
-                    continue
-                data_str = raw_line[5:].strip()
-                if data_str == "[DONE]":
-                    break
-                try:
-                    data = json.loads(data_str)
-                    delta = data["choices"][0]["delta"].get("content", "")
-                except (KeyError, IndexError, json.JSONDecodeError):
-                    continue
-                if not delta:
-                    continue
+        for delta in stream_reply(messages, CURRENT.model, web_search=needs_web, stop_event=stop_event):
+            print(delta, end="", flush=True)
+            full_reply_parts.append(delta)
+            buffer += delta
 
-                print(delta, end="", flush=True)
-                full_reply_parts.append(delta)
-                buffer += delta
-
-                parts = SENTENCE_END_RE.split(buffer)
-                if len(parts) > 1:
-                    for complete in parts[:-1]:
-                        if complete.strip():
-                            text_queue.put(complete.strip())
-                    buffer = parts[-1]
-    except requests.exceptions.ConnectionError as e:
-        print(f"\n[OpenWebUI error] Connection refused: {e}")
+            parts = SENTENCE_END_RE.split(buffer)
+            if len(parts) > 1:
+                for complete in parts[:-1]:
+                    if complete.strip():
+                        text_queue.put(complete.strip())
+                buffer = parts[-1]
+    except RuntimeError as e:
         if not full_reply_parts:
-            text_queue.put("My AI model isn't connected right now.")
-    except requests.exceptions.HTTPError as e:
-        print(f"\n[OpenWebUI error] HTTP {e.response.status_code}: {e}")
-        if not full_reply_parts:
-            if e.response.status_code in (401, 403):
-                text_queue.put("My API key isn't valid.")
-            else:
-                text_queue.put("I couldn't reach the AI model.")
-    except Exception as e:
-        print(f"\n[OpenWebUI error] {e}")
-        if not full_reply_parts:
-            text_queue.put("I couldn't reach OpenWebUI.")
-
+            text_queue.put(str(e))
 
     print()
     if buffer.strip() and not stop_event.is_set():

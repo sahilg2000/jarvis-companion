@@ -3,6 +3,16 @@ import urllib.parse
 import requests
 from phrases import WEATHER_WORDS
 
+GEOCODING_URL = os.getenv(
+    "OPEN_METEO_GEOCODING_URL",
+    "https://geocoding-api.open-meteo.com/v1/search",
+).strip().rstrip("/")
+
+FORECAST_URL = os.getenv(
+    "OPEN_METEO_FORECAST_URL",
+    "https://api.open-meteo.com/v1/forecast",
+).strip().rstrip("/")
+
 _PLACE_RE = re.compile(
     r"\bin\s+([a-zA-Z\s,.-]+?)"
     r"(?:\s+(?:right\s+now|now|today|tomorrow|tonight|currently|outside)|\?|$)"
@@ -11,7 +21,7 @@ _PLACE_RE = re.compile(
 
 def _geocode(place: str) -> dict | None:
     geo = requests.get(
-        f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(place)}&count=1",
+        f"{GEOCODING_URL}?name={urllib.parse.quote(place)}&count=1",
         timeout=5,
     ).json()
     results = geo.get("results")
@@ -26,7 +36,7 @@ def get_weather(place: str, query: str = "") -> str:
 
         name = loc["name"]
         base = (
-            f"https://api.open-meteo.com/v1/forecast"
+            f"{FORECAST_URL}"
             f"?latitude={loc['latitude']}&longitude={loc['longitude']}"
             f"&temperature_unit=celsius&timezone=auto"
         )

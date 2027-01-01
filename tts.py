@@ -1,9 +1,11 @@
+import os
 import re
 import requests
 
 from personality import CURRENT
 
-KOKORO_URL = "http://127.0.0.1:8880/v1/audio/speech"
+KOKORO_BASE_URL = os.getenv("KOKORO_BASE_URL", "http://127.0.0.1:8880").strip().rstrip("/")
+KOKORO_URL = f"{KOKORO_BASE_URL}/v1/audio/speech"
 _EMOJI_RE = re.compile(
     "["
     "\U0001F300-\U0001FAFF"
@@ -14,6 +16,19 @@ _EMOJI_RE = re.compile(
     "]+",
     flags=re.UNICODE,
 )
+
+def _load_env(path: str):
+    if not os.path.exists(path):
+        return
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+_load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 
 def clean_for_tts(text: str) -> str:
