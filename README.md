@@ -15,7 +15,7 @@ A local, wake-word-activated voice assistant for Linux built with OpenWakeWord, 
 ## Project Structure
 
 - `companion.py` — Wake-word listener, `_open_mic()` ALSA retry helper, Whisper STT, OpenWebUI streaming, playback, barge-in handling.
-- `tts.py` — Kokoro-FastAPI config (URL, voice, speed), emoji/citation/markdown cleanup, and synthesis.
+- `tts.py` — Kokoro-FastAPI Text-to-Speech config (URL, voice, speed), emoji/citation/markdown cleanup, and synthesis.
 - `weather.py` — Open-Meteo geocoding and Celsius forecast lookups.
 - `actions.py` — Local command execution, weather dispatch, volume/brightness control, hardware status reporting.
 - `epub_reader.py` — EPUB discovery, chapter filtering, background reading thread, progress persistence.
@@ -24,7 +24,7 @@ A local, wake-word-activated voice assistant for Linux built with OpenWakeWord, 
 
 ## Setup
 
-1. **Prerequisites:** Linux with PipeWire (`wpctl`), `brightnessctl`, `playerctl`, `ffmpeg`/`ffplay`, `espeak-ng`, a running OpenWebUI instance (`127.0.0.1:8080`) (or other LLM API key for custom configuration), and `remsky/Kokoro-FastAPI` (`127.0.0.1:8880`).
+1. **Prerequisites:** Linux with PipeWire (`wpctl`), `brightnessctl`, `playerctl`, `ffmpeg`/`ffplay`, `espeak-ng`, a running OpenWebUI instance (`127.0.0.1:8080`) (or other LLM API key for custom configuration), and `remsky/Kokoro-FastAPI` (`127.0.0.1:8880`) for TTS.
 2. **Install Python dependencies:**
    ```bash
    python3 -m venv .venv
@@ -53,6 +53,7 @@ Say **"hey jarvis"**, then try:
 - *"What is my current storage?"* / *"Tell me system performance"*
 - *"Read Harry Potter chapter 1"* / *"Resume reading"*
 - *"Thanks, bye"* (ends the active conversation)
+Custom phrases and commands can be added in. Taking recommendations for your shortcuts!
 
 ## Recommended `.gitignore`
 
