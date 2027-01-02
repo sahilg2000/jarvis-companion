@@ -9,7 +9,7 @@ import sounddevice as sd
 
 from overlay import Bridge
 from personality import CURRENT
-from phrases import WAKE_MODEL, WAKE_THRESHOLD
+from phrases import WAKE_THRESHOLD
 
 # --- AUDIO CONFIG ---
 SAMPLE_RATE = 16000
@@ -130,8 +130,9 @@ def play_chime(kind: str):
 
         # Pure fundamental + subtle warmth only (no piercing upper harmonics)
         voice = (
-            0.80 * np.sin(2 * np.pi * freq * t)
-            + 0.20 * np.sin(2 * np.pi * (freq * 1.003) * t)
+            0.70 * np.sin(2 * np.pi * freq * t)
+            + 0.15 * np.sin(2 * np.pi * (freq * 1.003) * t)
+            + 0.15 * np.sin(2 * np.pi * (freq * 2.0) * t)
         )
         mix[start:start + n] += (voice * env).astype(np.float32)
 
@@ -187,7 +188,7 @@ def wait_for_wake_word(oww, read_active: threading.Event, read_stop: threading.E
             audio, _ = stream.read(CHUNK)
             pcm = audio.flatten()
             preds = oww.predict(pcm)
-            if preds.get(WAKE_MODEL, 0.0) >= WAKE_THRESHOLD:
+            if max(preds.values(), default=0.0) >= WAKE_THRESHOLD:
                 oww.reset()
                 if read_active.is_set():
                     read_stop.set()
@@ -195,16 +196,26 @@ def wait_for_wake_word(oww, read_active: threading.Event, read_stop: threading.E
                 return
 
 
-def barge_in_listener(oww, done_event: threading.Event, stop_event: threading.Event, interrupted: list):
+def barge_in_listener(
+    oww,
+    done_event: threading.Event,
+    stop_event: threading.Event,
+    interrupted: list,
+    mute_event: threading.Event | None = None,
+):
     """Listen for wake word or optional RMS spike while the assistant is speaking."""
     hot_frames = 0
     oww.reset()
     with sd.InputStream(device=MIC_DEVICE, samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=CHUNK) as stream:
         while not done_event.is_set() and not stop_event.is_set():
             audio, _ = stream.read(CHUNK)
+            if mute_event is not None and mute_event.is_set():
+                oww.reset()
+                hot_frames = 0
+                continue
             pcm = audio.flatten()
             preds = oww.predict(pcm)
-            if preds.get(WAKE_MODEL, 0.0) >= WAKE_THRESHOLD:
+            if max(preds.values(), default=0.0) >= WAKE_THRESHOLD:
                 oww.reset()
                 interrupted[0] = True
                 stop_event.set()

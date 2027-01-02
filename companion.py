@@ -10,7 +10,7 @@ from faster_whisper import WhisperModel
 from PyQt6.QtWidgets import QApplication
 
 from overlay import Bridge, VoiceOverlay
-from phrases import WAKE_MODEL, END_PHRASES, WEB_TRIGGERS
+from phrases import END_PHRASES, WEB_TRIGGERS
 from actions import handle_action
 from audio import (
     play_chime,
@@ -74,9 +74,11 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
     audio_queue: queue.Queue = queue.Queue()
     stop_event = threading.Event()
     done_event = threading.Event()
+    speaking_self_name = threading.Event()
     active_proc = [None]
     full_reply_parts = []
     interrupted = [False]
+    self_name = CURRENT.name.lower()
 
     def _synth_worker():
         while not stop_event.is_set():
@@ -89,24 +91,31 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
                 break
             wav = synthesize(sentence)
             if wav and not stop_event.is_set():
-                audio_queue.put(wav)
+                has_self_name = self_name in sentence.lower()
+                audio_queue.put((wav, has_self_name))
 
     def _play_worker():
         while not stop_event.is_set():
             try:
-                wav_bytes = audio_queue.get(timeout=0.1)
+                item = audio_queue.get(timeout=0.1)
             except queue.Empty:
                 continue
-            if wav_bytes is None:
+            if item is None:
                 break
+            wav_bytes, has_self_name = item
+            if has_self_name:
+                speaking_self_name.set()
+            else:
+                speaking_self_name.clear()
             play_wav_with_level(wav_bytes, bridge, stop_event, active_proc)
+            speaking_self_name.clear()
         done_event.set()
 
     synth_thread = threading.Thread(target=_synth_worker, daemon=True)
     play_thread = threading.Thread(target=_play_worker, daemon=True)
     listen_thread = threading.Thread(
         target=barge_in_listener,
-        args=(oww, done_event, stop_event, interrupted),
+        args=(oww, done_event, stop_event, interrupted, speaking_self_name),
         daemon=True,
     )
     synth_thread.start()
@@ -146,10 +155,13 @@ def stream_and_speak(history: list, oww: OWWModel, bridge: Bridge) -> tuple[str,
 
 def audio_loop(bridge: Bridge):
     print("Loading wake word & Whisper (small.en, int8 CPU)...")
-    oww = OWWModel(wakeword_models=[WAKE_MODEL], inference_framework="onnx")
+    wake_model = CURRENT.wake_model
+    oww = OWWModel(wakeword_models=[wake_model], inference_framework="onnx")
     stt = WhisperModel("small.en", device="cpu", compute_type="int8")
     wait_for_services()
-    print(f"Ready. Say '{WAKE_MODEL.replace('_', ' ')}' to activate.")
+
+    wake_label = wake_model.split("/")[-1].removesuffix(".onnx").replace("_", " ")
+    print(f"Ready. Say '{wake_label}' to activate.")
 
     read_stop = threading.Event()
     read_active = threading.Event()
@@ -190,7 +202,7 @@ def audio_loop(bridge: Bridge):
                 active_event=read_active,
             ):
                 if read_active.is_set():
-                    break  # Return to wake-word listener so "hey jarvis" interrupts reading
+                    break  # Return to wake-word listener so wake word interrupts reading
                 continue
 
             history.append({"role": "user", "content": text})
