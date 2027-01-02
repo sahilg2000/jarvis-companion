@@ -8,6 +8,7 @@ from tts import synthesize
 
 from epub_reader import handle_read
 from weather import handle_weather
+from cal import handle_calendar
 
 
 PCT_RE = re.compile(r"(\d{1,3})\s*(?:%|percent)?")
@@ -173,6 +174,12 @@ def handle_action(
             print(f"[Action] {msg}")
             _speak_text(msg, play_fn, bridge)
             return True
+
+    cal_msg = handle_calendar(lower)
+    if cal_msg:
+        print(f"[Calendar] {cal_msg}")
+        _speak_text(cal_msg, play_fn, bridge)
+        return True
 
     weather_msg = handle_weather(lower)
     if weather_msg:
