@@ -1,4 +1,5 @@
 import io
+import os
 import wave
 import time
 import threading
@@ -22,6 +23,7 @@ RMS_BARGE_IN_THRESHOLD = 0.045
 RMS_BARGE_IN_FRAMES = 4     # ~320ms of speech to trigger RMS barge-in
 
 MIC_NAME = "hw:1,7"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def get_mic_device():
@@ -111,36 +113,20 @@ def play_wav_with_level(wav_bytes: bytes, bridge: Bridge, stop_event: threading.
 
 
 def play_chime(kind: str):
-    """Play a warm, soft low-mid chime."""
-    sr = 44100
-    notes = CURRENT.wake_tone if kind == "wake" else CURRENT.dismiss_tone
+    """Play the configured wake or dismiss WAV chime."""
+    wav_path = CURRENT.wake_sound if kind == "wake" else CURRENT.dismiss_sound
+    if not os.path.isabs(wav_path):
+        wav_path = os.path.join(BASE_DIR, wav_path)
+    if not os.path.exists(wav_path):
+        return
 
-    note_dur = 0.65
-    overlap = 0.070
-    total_len = int(sr * (overlap * (len(notes) - 1) + note_dur))
-    mix = np.zeros(total_len, dtype=np.float32)
-
-    for i, freq in enumerate(notes):
-        start = int(i * overlap * sr)
-        n = int(note_dur * sr)
-        t = np.linspace(0, note_dur, n, endpoint=False)
-
-        # Gentle 30ms fade-in, smooth fade-out (no sharp transient)
-        env = (1.0 - np.exp(-t / 0.030)) * np.exp(-t / 0.120)
-
-        # Pure fundamental + subtle warmth only (no piercing upper harmonics)
-        voice = (
-            0.70 * np.sin(2 * np.pi * freq * t)
-            + 0.15 * np.sin(2 * np.pi * (freq * 1.003) * t)
-            + 0.15 * np.sin(2 * np.pi * (freq * 2.0) * t)
-        )
-        mix[start:start + n] += (voice * env).astype(np.float32)
-
-    peak = np.max(np.abs(mix))
-    if peak > 0:
-        mix = (mix / peak) * 0.30
-
-    sd.play(mix, samplerate=sr, blocking=False)
+    with wave.open(wav_path, "rb") as wf:
+        sr = wf.getframerate()
+        ch = wf.getnchannels()
+        data = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16)
+    if ch > 1:
+        data = data.reshape(-1, ch)
+    sd.play(data, samplerate=sr, blocking=False)
 
 
 def record_utterance(bridge: Bridge, wait_timeout: float) -> np.ndarray | None:

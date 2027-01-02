@@ -9,15 +9,14 @@ class Personality:
     traits: str     # personality-specific instructions
     speed: float = 1.28
     wake_model: str = "hey_jarvis"
-    wake_tone: tuple[float, ...] = (293.66, 392.0, 440.0)       # D4 -> G4 -> A4
-    dismiss_tone: tuple[float, ...] = (329.63, 293.66, 246.94)  # E4 -> D4 -> B3
-
+    wake_sound: str = "sounds/default_wake.wav"
+    dismiss_sound: str = "sounds/default_dismiss.wav"
 
     @property
     def system_prompt(self) -> str:
         return f"{BASE_SYSTEM_PROMPT}\n\n{self.traits}"
 
-    
+
 # --- SELECT PERSONALITY ---
 # Options: "jarvis", "friday", "mikoshi"
 ACTIVE_PERSONALITY = "mikoshi"
@@ -68,8 +67,8 @@ PERSONALITIES: dict[str, Personality] = {
             "Cold, dry, detached corpo-speak. Zero fluff, one to two sentences max."
         ),
         wake_model="models/mikoshi.onnx",
-        wake_tone=(220.0, 233.08, 311.13),      # A3 -> Bb3 -> Eb4
-        dismiss_tone=(311.13, 233.08, 207.65),  # Eb4 -> Bb3 -> Ab3
+        wake_sound="sounds/mikoshi_wake.wav",
+        dismiss_sound="sounds/mikoshi_sleep.wav",
     ),
 }
 
